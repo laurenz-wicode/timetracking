@@ -67,7 +67,7 @@ export function Segments<T extends string>({ options, value, onChange, label }:
 }
 
 export const Card = ({ children, className = '' }: { children: ReactNode; className?: string }) =>
-  <section className={`rounded-[20px] bg-card p-4 ${className}`}>{children}</section>
+  <section className={`rounded-[20px] p-4 ${/(^|\s)bg-/.test(className) ? '' : 'bg-card'} ${className}`}>{children}</section>
 
 export const ErrorText = ({ children }: { children: ReactNode }) =>
   children ? (
