@@ -1,13 +1,20 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
 
 @theme {
   --color-card: #f6f7f6;
-  --color-line: #e3e6e3;
-  --color-ink: #171a18;
-  --color-muted: #59615b;
+  --color-line: #e3e8e4;
+  --color-ink: #101a14;
+  --color-muted: #56615a;
+  --color-faint: #8a958e;
   --color-green: #15803d;
+  --color-green-dark: #14532d;
+  --color-green-soft: #e5f2e9;
+  --color-green-mid: #a7d7b5;
   --color-red: #dc2626;
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-red-dark: #b91c1c;
+  --color-red-soft: #fef2f2;
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 @layer base {
@@ -16,7 +23,14 @@
   button, input, textarea { touch-action: manipulation; }
   button:not(:disabled) { cursor: pointer; }
   :focus-visible { outline: 3px solid var(--color-green); outline-offset: 2px; }
-  dialog::backdrop { background: rgb(23 26 24 / 0.4); }
+  dialog::backdrop { background: rgb(16 26 20 / 0.45); }
   /* iOS zentriert Datumsfelder und zoomt bei Schrift unter 16 px. */
   input::-webkit-date-and-time-value { text-align: left; }
 }
+
+@keyframes pulse-dot {
+  from { box-shadow: 0 0 0 0 rgb(21 128 61 / 0.5); }
+  to { box-shadow: 0 0 0 9px rgb(21 128 61 / 0); }
+}
+.pulse-dot { animation: pulse-dot 1.6s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pulse-dot { animation: none; } }

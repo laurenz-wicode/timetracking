@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { deleteEntry, saveEntry, serverNow } from '../lib/api'
 import { addDays, fromLocal, toLocal, type Break, type Entry } from '../lib/time'
-import { Button, ErrorText, Field, messageOf } from './kit'
+import { Button, ErrorText, Field, Icon, messageOf } from './kit'
 
 type Moment = { date: string; time: string; original?: string }
 type BreakDraft = { key: number; start: Moment; end: Moment | null }
@@ -71,10 +71,10 @@ export function Editor({ entry, day, onClose, onSaved }:
 
   return (
     <dialog ref={dialog} aria-labelledby="editor-title" onCancel={(e) => { e.preventDefault(); if (!busy) onClose() }}
-      className="m-0 mt-auto max-h-[94dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink sm:m-auto sm:max-w-md sm:rounded-3xl">
+      className="m-0 mt-auto max-h-[94dvh] w-full max-w-none overflow-y-auto rounded-t-[28px] bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink sm:m-auto sm:max-w-md sm:rounded-[28px]">
       <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); save() }}>
         <div className="flex items-center justify-between">
-          <h2 id="editor-title" className="text-xl font-bold">{entry ? 'Eintrag bearbeiten' : 'Eintrag nachtragen'}</h2>
+          <h2 id="editor-title" className="text-xl font-bold tracking-[-0.01em]">{entry ? 'Eintrag bearbeiten' : 'Eintrag nachtragen'}</h2>
           <button type="button" onClick={onClose} disabled={busy} className="-mr-2 min-h-12 px-2 font-semibold text-muted">Abbrechen</button>
         </div>
 
@@ -96,9 +96,9 @@ export function Editor({ entry, day, onClose, onSaved }:
                 }}>Ende eintragen</button></div>)}
 
         <div className="space-y-3">
-          <h3 className="font-semibold">Pausen</h3>
+          <h3 className="text-base font-semibold">Pausen</h3>
           {breaks.map((b, i) => (
-            <fieldset key={b.key} className="rounded-2xl bg-card p-3">
+            <fieldset key={b.key} className="rounded-[20px] border-[1.5px] border-line p-3">
               <legend className="sr-only">Pause {i + 1}</legend>
               <div className="grid grid-cols-2 gap-3">
                 {!oneDay && <Field label="Von, Datum" type="date" required value={b.start.date} onChange={(e) => changeBreak(b.key, 'start', { date: e.target.value })} />}
@@ -110,24 +110,25 @@ export function Editor({ entry, day, onClose, onSaved }:
                     </>
                   : <p className="self-end pb-4 text-muted">läuft noch</p>}
               </div>
-              <button type="button" className="mt-1 min-h-12 font-semibold text-red" onClick={() => setBreaks(breaks.filter((x) => x.key !== b.key))}>Pause entfernen</button>
+              <button type="button" className="mt-1 flex min-h-11 items-center gap-1.5 text-[15px] font-semibold text-red" onClick={() => setBreaks(breaks.filter((x) => x.key !== b.key))}><Icon size={17}><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></Icon>Pause entfernen</button>
             </fieldset>
           ))}
-          <Button variant="outline" onClick={() => setBreaks([...breaks, {
+          <Button variant="outline" className="border-[1.5px] border-dashed border-green-mid" onClick={() => setBreaks([...breaks, {
             key: nextKey.current++, start: { date: start.date, time: '' }, end: { date: start.date, time: '' },
-          }])}>Pause hinzufügen</Button>
+          }])}><Icon size={18} strokeWidth={2.4}><path d="M12 5v14M5 12h14" /></Icon>Pause hinzufügen</Button>
         </div>
 
         <label className="block">
-          <span className="mb-1 block text-sm text-muted">Notiz (optional)</span>
+          <span className="mb-1.5 block text-[13px] font-medium text-muted">Notiz (optional)</span>
           <textarea rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)}
-            className="block w-full rounded-xl border border-line px-3 py-3 text-[17px]" />
+            className="block w-full resize-none rounded-2xl border-[1.5px] border-line bg-card px-4 py-3.5 text-[17px] leading-[22px] focus:border-green focus:bg-white focus:outline-none" />
         </label>
 
         <ErrorText>{error}</ErrorText>
         {confirming && entry
-          ? <div className="space-y-3 rounded-2xl bg-card p-4">
+          ? <div className="space-y-3 rounded-[20px] bg-red-soft p-4">
               <p className="font-semibold">Diesen Eintrag wirklich löschen?</p>
+              <p className="text-sm text-[#3f4943]">Der vorherige Stand bleibt im Protokoll erhalten.</p>
               <div className="grid grid-cols-2 gap-3">
                 <Button variant="outline" onClick={() => setConfirming(false)} disabled={busy}>Behalten</Button>
                 <Button variant="danger" onClick={() => run(() => deleteEntry(entry.id))} disabled={busy}>Löschen</Button>

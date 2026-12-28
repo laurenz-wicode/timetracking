@@ -24,9 +24,9 @@ export function App() {
 type Tab = 'today' | 'history' | 'export' | 'profile'
 const TABS: [Tab, string, ReactNode][] = [
   ['today', 'Heute', <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>],
-  ['history', 'Verlauf', <><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M4 10h16M8 3v4M16 3v4" /></>],
-  ['export', 'Export', <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" />],
-  ['profile', 'Profil', <><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></>],
+  ['history', 'Verlauf', <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></>],
+  ['export', 'Export', <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />],
+  ['profile', 'Profil', <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></>],
 ]
 
 function Main() {
@@ -88,7 +88,7 @@ function Main() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col pt-[env(safe-area-inset-top)]">
       {banner && <p role="alert" className="bg-red px-5 py-3 text-center font-medium text-white">{banner}</p>}
-      <main className="flex flex-1 flex-col px-5 pt-6 pb-[calc(4rem+env(safe-area-inset-bottom))]">
+      <main className="flex flex-1 flex-col px-5 pt-6 pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
         {tab === 'today' && <Today state={state} stale={Boolean(problem)} setState={setState} refresh={refresh} onEdit={edit} />}
         {tab === 'history' && <History owner={owner} version={version} onEdit={edit} onAdd={(day) => setEditing({ entry: null, day })} />}
         {tab === 'export' && <Export />}
@@ -100,8 +100,10 @@ function Main() {
           {TABS.map(([id, label, icon]) => (
             <button key={id} type="button" aria-current={tab === id ? 'page' : undefined}
               onClick={() => { setTab(id); window.scrollTo(0, 0) }}
-              className={`flex h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold ${tab === id ? 'text-green' : 'text-muted'}`}>
-              <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{icon}</svg>
+              className={`flex h-16 flex-1 flex-col items-center justify-center gap-[3px] text-xs ${tab === id ? 'font-semibold text-green' : 'font-medium text-muted'}`}>
+              <span className={`flex h-8 w-14 items-center justify-center rounded-full ${tab === id ? 'bg-green-soft' : ''}`}>
+                <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{icon}</svg>
+              </span>
               {label}
             </button>
           ))}

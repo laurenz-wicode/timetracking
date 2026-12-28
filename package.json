@@ -12,6 +12,7 @@
     "backend:local": "vite-node scripts/local-backend.ts"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
     "@supabase/supabase-js": "^2.121.0",
     "exceljs": "^4.4.0",
     "react": "^19.3.1",

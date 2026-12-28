@@ -4,7 +4,7 @@ import {
 } from '../lib/api'
 import { disablePush, enablePush, pushStatus, type PushStatus } from '../lib/push'
 import { fmtDuration } from '../lib/time'
-import { Button, Card, ErrorText, Field, messageOf, Switch, Title } from '../ui/kit'
+import { Button, Card, ErrorText, Field, Icon, messageOf, Switch, Title } from '../ui/kit'
 
 const TEXTS: Record<ReminderType, { title: string; hint: string }> = {
   begin_missing: { title: 'Beginn vergessen', hint: 'Meldet sich, wenn bis dahin noch kein Eintrag existiert.' },
@@ -13,6 +13,13 @@ const TEXTS: Record<ReminderType, { title: string; hint: string }> = {
   stop_missing: { title: 'Stopp vergessen', hint: 'Meldet sich, wenn dann noch ein Eintrag läuft.' },
 }
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
+/** Kurzfassung der Einstellung, z. B. „Mo–Fr · um 08:30“. */
+function summary(r: Reminder): string | null {
+  if (!r.enabled) return null
+  const days = r.weekdays.length === 7 ? 'täglich' : r.weekdays.join(',') === '1,2,3,4,5' ? 'Mo–Fr' : r.weekdays.map((d) => DAYS[d - 1]).join(', ') || 'kein Tag'
+  const value = r.time !== null ? `um ${r.time}` : r.duration_minutes ? `nach ${fmtDuration(r.duration_minutes)} h` : ''
+  return [days, value].filter(Boolean).join(' · ')
+}
 const DAY_NAMES = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
 
 export function Profile({ state, refresh }: { state: State; refresh: () => Promise<boolean> }) {
@@ -39,35 +46,46 @@ export function Profile({ state, refresh }: { state: State; refresh: () => Promi
   }
 
   return (
-    <div className="space-y-5">
-      <div>
-        <Title>Profil</Title>
-        <p className="mt-1 text-muted">{state.name}{!owner && ', nur Ansicht'}</p>
+    <div className="space-y-3">
+      <Title eyebrow="Konto & Erinnerungen">Profil</Title>
+      <div className="flex items-center gap-3.5 py-2">
+        <span aria-hidden className="flex size-13 items-center justify-center rounded-full bg-green-soft text-green-dark">
+          <Icon size={24}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></Icon>
+        </span>
+        <div>
+          <p className="text-[17px] font-semibold">{state.name}</p>
+          <p className="text-[13px] text-muted">{owner ? 'Inhaberin · stempelt und bearbeitet' : 'Mitleser · nur Ansicht'}</p>
+        </div>
       </div>
       <ErrorText>{error}</ErrorText>
-      <Card>
-        <Switch label="Heute frei" checked={state.day_off} onChange={toggleDayOff} disabled={!owner} />
-        <p className="text-sm text-muted">Heute kommen dann keine Erinnerungen.</p>
+      <Card className={state.day_off ? 'bg-green-soft ring-[1.5px] ring-green ring-inset' : ''}>
+        <Switch label="Heute frei" checked={state.day_off} onChange={toggleDayOff} disabled={!owner}
+          hint={state.day_off ? 'Alle Erinnerungen sind für heute stumm.' : 'Schaltet alle Erinnerungen für heute stumm.'} />
       </Card>
       {owner && <PushCard />}
-      <h2 className="pt-2 text-lg font-bold">Erinnerungen</h2>
-      {reminders.map((r) => <ReminderCard key={r.type} reminder={r} onChange={update} disabled={!owner} />)}
-      <Button variant="plain" onClick={signOut}>Abmelden</Button>
+      <div className="flex items-baseline justify-between pt-3">
+        <h2 className="text-[17px] font-semibold">Erinnerungen</h2>
+        <span className={`text-[13px] font-medium ${state.day_off ? 'text-green-dark' : 'text-muted'}`}>{state.day_off ? 'Heute pausiert' : 'Jede nur einmal pro Anlass'}</span>
+      </div>
+      {reminders.map((r) => <ReminderCard key={r.type} reminder={r} onChange={update} disabled={!owner} muted={state.day_off} />)}
+      <button type="button" onClick={signOut} className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl text-base font-semibold text-red active:opacity-70">
+        <Icon size={18} strokeWidth={2.2}><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" /></Icon>Abmelden
+      </button>
     </div>
   )
 }
 
-function ReminderCard({ reminder: r, onChange, disabled }: { reminder: Reminder; onChange: (r: Reminder) => void; disabled: boolean }) {
+function ReminderCard({ reminder: r, onChange, disabled, muted }: { reminder: Reminder; onChange: (r: Reminder) => void; disabled: boolean; muted: boolean }) {
   const [duration, setDuration] = useState(String(r.duration_minutes ?? ''))
   const [time, setTime] = useState(r.time ?? '')
   const minutes = Number(duration)
   const valid = Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440
   return (
-    <Card>
-      <Switch label={TEXTS[r.type].title} checked={r.enabled} onChange={(enabled) => onChange({ ...r, enabled })} disabled={disabled} />
-      <p className="text-sm text-muted">{TEXTS[r.type].hint}</p>
+    <Card className={muted ? 'opacity-60' : ''}>
+      <Switch label={TEXTS[r.type].title} hint={summary(r) ?? TEXTS[r.type].hint} checked={r.enabled} onChange={(enabled) => onChange({ ...r, enabled })} disabled={disabled} />
       {r.enabled && (
-        <div className="mt-4 space-y-4">
+        <div className="mt-3 space-y-3 border-t border-line pt-3">
+          <p className="text-[13px] leading-[18px] text-muted">{TEXTS[r.type].hint}</p>
           {r.time !== null ? (
             <Field label="Uhrzeit" type="time" value={time} disabled={disabled} onChange={(e) => setTime(e.target.value)}
               onBlur={() => (time ? time !== r.time && onChange({ ...r, time }) : setTime(r.time!))} />
@@ -82,7 +100,7 @@ function ReminderCard({ reminder: r, onChange, disabled }: { reminder: Reminder;
               return (
                 <button key={name} type="button" aria-pressed={on} aria-label={DAY_NAMES[i]} disabled={disabled}
                   onClick={() => onChange({ ...r, weekdays: on ? r.weekdays.filter((d) => d !== i + 1) : [...r.weekdays, i + 1].sort() })}
-                  className={`min-h-12 rounded-xl text-[15px] font-semibold ${on ? 'bg-green text-white' : 'border border-line bg-white text-muted'}`}>
+                  className={`min-h-11 rounded-[10px] text-[13px] font-semibold ${on ? 'bg-green text-white' : 'bg-white text-[#3f4943] ring-[1.5px] ring-line ring-inset'}`}>
                   {name}
                 </button>
               )
@@ -115,11 +133,19 @@ function PushCard() {
 
   return (
     <Card className="space-y-3">
-      <h2 className="text-[17px] font-semibold">Push auf diesem Gerät</h2>
+      {status === 'on'
+        ? <div className="flex items-center gap-2.5">
+            <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-green text-white"><Icon size={16} strokeWidth={3}><path d="M5 12.5l4.5 4.5L19 7.5" /></Icon></span>
+            <div><h2 className="text-[15px] font-semibold">Push aktiv auf diesem Gerät</h2><p className="text-[13px] text-muted">Ein Tipp auf die Meldung öffnet „Heute“</p></div>
+          </div>
+        : <h2 className="text-base font-semibold">Push auf diesem Gerät</h2>}
       {status === 'needs-install' && (
         <>
-          <p className="text-muted">Auf dem iPhone geht Push nur, wenn die App auf dem Home-Bildschirm liegt (ab iOS 16.4):</p>
-          <ol className="list-decimal space-y-2 pl-5">
+          <p className="flex gap-2.5 text-sm leading-5 text-[#3f4943]">
+            <Icon className="mt-0.5 shrink-0 text-green"><rect x="6" y="2.5" width="12" height="19" rx="3" /><path d="M11 18.5h2" /></Icon>
+            <span><strong className="font-semibold text-ink">iPhone:</strong> Push geht ab iOS 16.4 und nur, wenn die App auf dem Home-Bildschirm liegt.</span>
+          </p>
+          <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-5">
             <li>Diese Seite in Safari öffnen.</li>
             <li>Auf „Teilen“ tippen, das Quadrat mit dem Pfeil nach oben.</li>
             <li>„Zum Home-Bildschirm“ wählen und bestätigen.</li>
@@ -137,9 +163,8 @@ function PushCard() {
       )}
       {status === 'on' && (
         <>
-          <p className="font-medium text-green">Aktiv</p>
-          <Button variant="outline" onClick={test} disabled={busy}>Testnachricht senden</Button>
-          <Button variant="plain" className="bg-transparent" onClick={() => run(async () => { await disablePush(); setStatus('off') })} disabled={busy}>Push ausschalten</Button>
+          <Button variant="outline" className="min-h-12 rounded-[14px] text-[15px]" onClick={test} disabled={busy}>Testnachricht senden</Button>
+          <Button variant="plain" className="min-h-11 bg-transparent text-[15px] text-muted" onClick={() => run(async () => { await disablePush(); setStatus('off') })} disabled={busy}>Push ausschalten</Button>
         </>
       )}
       {message && <p role="status">{message}</p>}
