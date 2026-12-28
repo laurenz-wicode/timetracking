@@ -60,7 +60,7 @@ export function Today({ state, stale, setState, refresh, onEdit }: {
   return (
     <>
       <div className="flex-1 space-y-6">
-        <Title eyebrow={fmtDay(today, { weekday: 'long', day: 'numeric', month: 'long' })} aside={<AppMark />}>Heute</Title>
+        <Title sub={fmtDay(today, { weekday: 'long', day: 'numeric', month: 'long' })} aside={<AppMark />}>Heute</Title>
 
         <section aria-label="Status und Uhr" className="space-y-3.5 rounded-[28px] bg-card p-5">
           <p role="status" className={`inline-flex items-center gap-2 rounded-full py-1.5 pr-3 pl-2.5 text-[13px] font-semibold ${status.pill}`}>
@@ -77,9 +77,11 @@ export function Today({ state, stale, setState, refresh, onEdit }: {
             </p>
           </div>
           <dl className="grid grid-cols-3 gap-2">
-            <div><dt className="text-xs text-muted">Beginn</dt><dd className="mt-0.5 text-base font-medium">{running ? fmtTime(running.started_at, today) : '–'}</dd></div>
-            <div><dt className="text-xs text-muted">Pausen</dt><dd className="mt-0.5 text-base font-medium">{fmtDuration(running ? entryTotals(running, now).pause : totals.pause)}</dd></div>
-            <div><dt className="text-xs text-muted">Tag gesamt</dt><dd className="mt-0.5 text-base font-semibold text-green">{fmtDuration(totals.work)}</dd></div>
+            <div><dt className="text-xs text-muted">{running ? 'Beginn' : 'Erster Beginn'}</dt><dd className="mt-0.5 text-base font-medium">{running ? fmtTime(running.started_at, today) : todays[0] ? fmtTime(todays[0].started_at, today) : '–'}</dd></div>
+            <div><dt className="text-xs text-muted">{running ? 'Pausen' : 'Pausen heute'}</dt><dd className="mt-0.5 text-base font-medium">{fmtDuration(running ? entryTotals(running, now).pause : totals.pause)}</dd></div>
+            {running
+              ? <div><dt className="text-xs text-muted">Tag gesamt</dt><dd className="mt-0.5 text-base font-semibold text-green">{fmtDuration(totals.work)}</dd></div>
+              : <div><dt className="text-xs text-muted">Einträge</dt><dd className="mt-0.5 text-base font-medium">{todays.length}</dd></div>}
           </dl>
           <DayLine entries={todays} today={today} now={now} />
         </section>
@@ -95,7 +97,7 @@ export function Today({ state, stale, setState, refresh, onEdit }: {
           <section aria-label="Einträge heute" className="space-y-2.5">
             <div className="flex items-baseline justify-between">
               <h2 className="text-[17px] font-semibold">Einträge</h2>
-              <p className="text-[13px] text-muted">Tagessumme <span className="font-semibold text-ink">{fmtDuration(totals.work)}</span></p>
+              {running && <p className="text-[13px] text-muted">Tagessumme <span className="font-semibold text-ink">{fmtDuration(totals.work)}</span></p>}
             </div>
             {[...todays].reverse().map((e) => <EntryRow key={e.id} entry={e} now={now} onEdit={owner ? onEdit : undefined} />)}
           </section>

@@ -28,7 +28,7 @@ export function History({ owner, version, onEdit, onAdd }:
   const workDays = perDay.filter((x) => x.work > 0).length
   return (
     <div className="space-y-4">
-      <Title eyebrow="Arbeitszeit & Pausen">Verlauf</Title>
+      <Title>Verlauf</Title>
       <Segments label="Ansicht" value={view} onChange={(v) => { setEntries(null); setView(v) }} options={[['day', 'Tag'], ['week', 'Woche'], ['month', 'Monat']]} />
       <div className="flex items-center justify-between gap-2">
         <button type="button" className={arrow} aria-label="Zurück" onClick={() => move(shiftRange(view, day, -1))}><Chevron left /></button>
@@ -102,7 +102,7 @@ function MonthGrid({ days, today }: { days: { d: string; work: number }[]; today
       {Array.from({ length: lead }, (_, i) => <span key={`x${i}`} />)}
       {days.map(({ d, work }) => {
         const future = d > today
-        const tone = future ? 'bg-white text-faint ring-1 ring-line ring-inset'
+        const tone = future ? 'bg-white text-muted ring-1 ring-line ring-inset'
           : work >= 480 ? 'bg-green text-white' : work >= 360 ? 'bg-[#4da569] text-white' : work > 0 ? 'bg-green-mid text-ink' : 'bg-[#f0f2f0] text-ink'
         return (
           <span key={d} className={`flex h-10 flex-col items-center justify-center rounded-[9px] ${tone} ${d === today ? 'ring-2 ring-ink ring-inset' : ''}`}>

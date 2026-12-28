@@ -9,7 +9,7 @@ import { Login } from './screens/Login'
 import { Profile } from './screens/Profile'
 import { Today } from './screens/Today'
 import { Editor } from './ui/Editor'
-import { Button, messageOf } from './ui/kit'
+import { AppMark, Button, Icon, messageOf } from './ui/kit'
 
 export function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
@@ -70,15 +70,19 @@ function Main() {
   const banner = !online ? 'Kein Netz. Stempeln ist gerade nicht möglich.' : problem
   if (!state) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 px-5 text-center">
-        {banner ? <><p role="alert">{banner}</p><Button onClick={refresh}>Erneut versuchen</Button></> : <p className="text-muted">Lädt …</p>}
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-5 px-6 text-center">
+        <AppMark size={56} />
+        {banner
+          ? <><p role="alert" className="text-base leading-6">{banner}</p><Button onClick={refresh}>Erneut versuchen</Button></>
+          : <p role="status" className="text-muted">Lädt …</p>}
       </main>
     )
   }
   if (!state.role) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 px-5 text-center">
-        <p>Dieses Konto hat keinen Zugriff.</p>
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-5 px-6 text-center">
+        <AppMark size={56} />
+        <p className="text-base leading-6">Dieses Konto hat keinen Zugriff. Bitte mit einem freigegebenen Konto anmelden.</p>
         <Button onClick={() => supabase.auth.signOut({ scope: 'local' })}>Abmelden</Button>
       </main>
     )
@@ -87,7 +91,11 @@ function Main() {
   const edit = (entry: Entry) => setEditing({ entry, day: toLocal(entry.started_at).date })
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col pt-[env(safe-area-inset-top)]">
-      {banner && <p role="alert" className="bg-red px-5 py-3 text-center font-medium text-white">{banner}</p>}
+      {banner && (
+        <p role="alert" className="flex items-center justify-center gap-2 bg-red px-5 py-3 text-center text-[15px] font-medium text-white">
+          <Icon size={18} className="shrink-0"><path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0M12 19h.01M3 3l18 18" /></Icon>{banner}
+        </p>
+      )}
       <main className="flex flex-1 flex-col px-5 pt-6 pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
         {tab === 'today' && <Today state={state} stale={Boolean(problem)} setState={setState} refresh={refresh} onEdit={edit} />}
         {tab === 'history' && <History owner={owner} version={version} onEdit={edit} onAdd={(day) => setEditing({ entry: null, day })} />}

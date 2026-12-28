@@ -47,7 +47,7 @@ export function Profile({ state, refresh }: { state: State; refresh: () => Promi
 
   return (
     <div className="space-y-3">
-      <Title eyebrow="Konto & Erinnerungen">Profil</Title>
+      <Title>Profil</Title>
       <div className="flex items-center gap-3.5 py-2">
         <span aria-hidden className="flex size-13 items-center justify-center rounded-full bg-green-soft text-green-dark">
           <Icon size={24}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></Icon>

@@ -51,7 +51,7 @@ export function Export() {
   ]
   return (
     <div className="space-y-5">
-      <Title eyebrow="Excel-Datei (.xlsx)">Export</Title>
+      <Title>Export</Title>
       <section aria-labelledby="period-title" className="space-y-2">
         <h2 id="period-title" className="text-base font-semibold">Zeitraum</h2>
         <div role="radiogroup" aria-labelledby="period-title" className="space-y-2">

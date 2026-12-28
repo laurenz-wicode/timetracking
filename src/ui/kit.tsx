@@ -13,7 +13,7 @@ export function Button({ variant = 'primary', className = '', ...props }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof variants }) {
   return (
     <button type="button" {...props}
-      className={`flex min-h-14 w-full items-center justify-center gap-2 rounded-[18px] px-4 text-[17px] font-semibold transition-opacity active:opacity-70 disabled:opacity-40 ${variants[variant]} ${className}`} />
+      className={`flex min-h-14 w-full items-center justify-center gap-2 rounded-[18px] px-4 text-[17px] font-semibold transition-[opacity,transform] duration-150 ease-out active:scale-[0.985] active:opacity-80 disabled:opacity-40 disabled:active:scale-100 ${variants[variant]} ${className}`} />
   )
 }
 
@@ -32,8 +32,8 @@ export function Toggle({ label, checked, onChange, disabled }:
   { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}
-      className={`flex h-8 w-13 shrink-0 items-center rounded-full p-[3px] transition-colors disabled:opacity-50 ${checked ? 'bg-green' : 'bg-[#a3ada7]'}`}>
-      <span aria-hidden className={`size-[26px] rounded-full bg-white shadow-[0_1px_3px_rgb(16_26_20/0.25)] transition-transform ${checked ? 'translate-x-5' : ''}`} />
+      className={`flex h-8 w-13 shrink-0 items-center rounded-full p-[3px] transition-colors duration-200 ease-out disabled:opacity-50 ${checked ? 'bg-green' : 'bg-[#a3ada7]'}`}>
+      <span aria-hidden className={`size-[26px] rounded-full bg-white shadow-[0_1px_3px_rgb(16_26_20/0.25)] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${checked ? 'translate-x-5' : ''}`} />
     </button>
   )
 }
@@ -77,12 +77,12 @@ export const ErrorText = ({ children }: { children: ReactNode }) =>
     </p>
   ) : null
 
-/** Seitenkopf: kleine Zeile darüber, große Überschrift. */
-export const Title = ({ children, eyebrow, aside }: { children: ReactNode; eyebrow?: ReactNode; aside?: ReactNode }) => (
+/** Seitenkopf: große Überschrift, optional eine Zeile darunter. */
+export const Title = ({ children, sub, aside }: { children: ReactNode; sub?: ReactNode; aside?: ReactNode }) => (
   <header className="flex items-center justify-between gap-4">
     <div>
-      {eyebrow && <p className="text-[13px] font-medium text-muted">{eyebrow}</p>}
-      <h1 className="mt-0.5 text-[30px] leading-9 font-bold tracking-[-0.02em]">{children}</h1>
+      <h1 className="text-[30px] leading-9 font-bold tracking-[-0.02em]">{children}</h1>
+      {sub && <p className="mt-0.5 text-[15px] text-muted">{sub}</p>}
     </div>
     {aside}
   </header>

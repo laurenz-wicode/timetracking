@@ -6,7 +6,7 @@
   --color-line: #e3e8e4;
   --color-ink: #101a14;
   --color-muted: #56615a;
-  --color-faint: #8a958e;
+  --color-faint: #7a857e;
   --color-green: #15803d;
   --color-green-dark: #14532d;
   --color-green-soft: #e5f2e9;
@@ -23,6 +23,10 @@
   button, input, textarea { touch-action: manipulation; }
   button:not(:disabled) { cursor: pointer; }
   :focus-visible { outline: 3px solid var(--color-green); outline-offset: 2px; }
+  ::selection { background: var(--color-green-soft); color: var(--color-green-dark); }
+  input, textarea { caret-color: var(--color-green); }
+  html { scrollbar-color: #c9d2cc transparent; }
+  a { text-underline-offset: 3px; }
   dialog::backdrop { background: rgb(16 26 20 / 0.45); }
   /* iOS zentriert Datumsfelder und zoomt bei Schrift unter 16 px. */
   input::-webkit-date-and-time-value { text-align: left; }
