@@ -24,7 +24,7 @@ export function Today({ state, stale, setState, refresh, onEdit }: {
     return () => window.removeEventListener('online', clear)
   }, [])
 
-  const owner = state.role === 'owner'
+  const owner = state.own
   const running = state.entries.find((e) => !e.ended_at)
   const pause = running && openBreak(running)
   const today = toLocal(now).date
@@ -60,7 +60,7 @@ export function Today({ state, stale, setState, refresh, onEdit }: {
   return (
     <>
       <div className="flex-1 space-y-6">
-        <Title sub={fmtDay(today, { weekday: 'long', day: 'numeric', month: 'long' })} aside={<AppMark />}>Heute</Title>
+        <Title sub={`${owner ? '' : `${state.name} · `}${fmtDay(today, { weekday: 'long', day: 'numeric', month: 'long' })}`} aside={<AppMark />}>Heute</Title>
 
         <section aria-label="Status und Uhr" className="space-y-3.5 rounded-[28px] bg-card p-5">
           <p role="status" className={`inline-flex items-center gap-2 rounded-full py-1.5 pr-3 pl-2.5 text-[13px] font-semibold ${status.pill}`}>
@@ -89,7 +89,7 @@ export function Today({ state, stale, setState, refresh, onEdit }: {
         {!owner && (
           <p className="flex items-center gap-2.5 rounded-[18px] border-[1.5px] border-dashed border-[#c9d2cc] px-4 py-3.5 text-sm text-[#3f4943]">
             <Icon size={20} className="shrink-0 text-muted"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></Icon>
-            <span><strong className="font-semibold">Nur Ansicht.</strong> Als Mitleser kannst du nichts ändern.</span>
+            <span><strong className="font-semibold">Nur Ansicht.</strong> Das sind die Zeiten von {state.name}. Ändern kann nur {state.name}.</span>
           </p>
         )}
 

@@ -3,8 +3,17 @@ import type { Break, Entry } from './time'
 
 export const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_KEY)
 
-export type Role = 'owner' | 'viewer'
-export type State = { now: string; role: Role | null; name: string | null; day_off: boolean; entries: Entry[] }
+export type Account = { id: string; name: string }
+/** Stand eines Kontos: das eigene (own) oder eines, bei dem man mitliest. */
+export type State = {
+  now: string; me: string; user_id: string; own: boolean; name: string; day_off: boolean
+  accounts: Account[]; invitations: number; entries: Entry[]
+}
+export type Sharing = {
+  viewers: { email: string; name: string | null; accepted: boolean }[]
+  invitations: { owner_id: string; name: string }[]
+  watching: { owner_id: string; name: string }[]
+}
 export type StampAction = 'start' | 'break_start' | 'break_end' | 'stop'
 export type ReminderType = 'begin_missing' | 'break_due' | 'break_running' | 'stop_missing'
 export type Reminder = {
@@ -31,10 +40,10 @@ async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise
   return data as T
 }
 
-export const getState = () => rpc<State>('get_state')
+export const getState = (user: string | null = null) => rpc<State>('get_state', { p_user: user })
 export const stamp = (action: StampAction) => rpc<State>('stamp', { p_action: action })
-export const getEntries = (from: string, to: string) =>
-  rpc<{ entries: Entry[] }>('get_entries', { p_from: from, p_to: to }).then((r) => r.entries)
+export const getEntries = (from: string, to: string, user: string | null = null) =>
+  rpc<{ entries: Entry[] }>('get_entries', { p_from: from, p_to: to, p_user: user }).then((r) => r.entries)
 export const saveEntry = (
   original: Entry | null, v: { started_at: string; ended_at: string | null; note: string; breaks: Break[] },
 ) => rpc<string>('save_entry', {
@@ -50,6 +59,13 @@ export const saveReminder = (r: Reminder) => rpc<void>('save_reminder', {
 export const savePushSubscription = (endpoint: string, p256dh: string, auth: string) =>
   rpc<void>('save_push_subscription', { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth })
 export const deletePushSubscription = (endpoint: string) => rpc<void>('delete_push_subscription', { p_endpoint: endpoint })
+
+export const setName = (name: string) => rpc<void>('set_name', { p_name: name })
+export const getSharing = () => rpc<Sharing>('get_sharing')
+export const inviteViewer = (email: string) => rpc<void>('invite_viewer', { p_email: email })
+export const removeViewer = (email: string) => rpc<void>('remove_viewer', { p_email: email })
+export const acceptInvitation = (owner: string) => rpc<void>('accept_invitation', { p_owner: owner })
+export const leaveOwner = (owner: string) => rpc<void>('leave_owner', { p_owner: owner })
 
 export async function sendTestPush(): Promise<{ sent: number; failed: number }> {
   const { data, error } = await supabase.functions.invoke('push', { body: { action: 'test' } })

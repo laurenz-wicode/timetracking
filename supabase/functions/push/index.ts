@@ -1,6 +1,6 @@
 // Sendet Web-Push-Nachrichten.
 // - Cron (jede Minute): Header x-cron-secret, sendet fällige Erinnerungen.
-// - App: angemeldete Nutzerin mit { action: 'test' }, sendet eine Testnachricht.
+// - App: angemeldetes Konto mit { action: 'test' }, sendet eine Testnachricht an die eigenen Geräte.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import webpush from 'npm:web-push@3.6.7'
 
@@ -76,8 +76,6 @@ Deno.serve(async (req) => {
     const token = req.headers.get('Authorization')?.replace('Bearer ', '')
     const { data: { user } } = token ? await db.auth.getUser(token) : { data: { user: null } }
     if (!user) return json(401, { error: 'Nicht angemeldet' })
-    const { data: profile } = await db.from('profiles').select('role').eq('id', user.id).maybeSingle()
-    if (profile?.role !== 'owner') return json(403, { error: 'Nur die Nutzerin darf Testnachrichten senden' })
     return json(200, await send(user.id, 'test'))
   } catch (e) {
     console.error(e)

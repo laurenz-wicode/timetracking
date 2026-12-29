@@ -4,8 +4,9 @@ import { daysIn, fmtDay, fmtDuration, groupByDay, isoWeek, rangeOf, shiftRange, 
 import { EntryRow, TotalsLine } from '../ui/EntryRow'
 import { ErrorText, Icon, messageOf, Segments, Title, useNow } from '../ui/kit'
 
-export function History({ owner, version, onEdit, onAdd }:
-  { owner: boolean; version: number; onEdit: (e: Entry) => void; onAdd: (day: string) => void }) {
+export function History({ owner, user, person, version, onEdit, onAdd }: {
+  owner: boolean; user: string | null; person?: string; version: number; onEdit: (e: Entry) => void; onAdd: (day: string) => void
+}) {
   const now = useNow(20_000)
   const today = toLocal(now).date
   const [view, setView] = useState<View>('week')
@@ -17,9 +18,9 @@ export function History({ owner, version, onEdit, onAdd }:
   useEffect(() => {
     let active = true
     setError('')
-    getEntries(from, to).then((e) => active && setEntries(e), (e) => { if (active) { setEntries(null); setError(messageOf(e)) } })
+    getEntries(from, to, user).then((e) => active && setEntries(e), (e) => { if (active) { setEntries(null); setError(messageOf(e)) } })
     return () => { active = false }
-  }, [from, to, version])
+  }, [from, to, version, user])
 
   const move = (d: string) => { setEntries(null); setDay(d > today ? today : d) }
   const arrow = 'grid size-11 shrink-0 place-items-center rounded-full border border-line bg-white text-ink disabled:text-[#c9d2cc]'
@@ -28,7 +29,7 @@ export function History({ owner, version, onEdit, onAdd }:
   const workDays = perDay.filter((x) => x.work > 0).length
   return (
     <div className="space-y-4">
-      <Title>Verlauf</Title>
+      <Title sub={person ? `Zeiten von ${person}` : undefined}>Verlauf</Title>
       <Segments label="Ansicht" value={view} onChange={(v) => { setEntries(null); setView(v) }} options={[['day', 'Tag'], ['week', 'Woche'], ['month', 'Monat']]} />
       <div className="flex items-center justify-between gap-2">
         <button type="button" className={arrow} aria-label="Zurück" onClick={() => move(shiftRange(view, day, -1))}><Chevron left /></button>

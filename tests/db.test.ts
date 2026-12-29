@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { PGlite } from '@electric-sql/pglite'
-import { as, createDb, resetDb, OWNER, VIEWER } from './db'
+import { as, createDb, resetDb, OWNER, STRANGER, VIEWER } from './db'
 
 let db: PGlite
 beforeAll(async () => { db = await createDb() })
@@ -54,7 +54,7 @@ describe('Korrigieren', () => {
     await save({ id, expected: e.updated_at, ...base, end: '2026-05-04T15:00Z' })
     ;[e] = await entries()
     expect(e).toMatchObject({ is_edited: true, breaks: [] })
-    const h = await as(db, VIEWER, `select old_values from public.entry_history order by changed_at`)
+    const h = await as(db, OWNER, `select old_values from public.entry_history order by changed_at`)
     expect(h).toHaveLength(2)
     expect(h[1].old_values.breaks).toHaveLength(1)
   })
@@ -96,49 +96,99 @@ describe('Korrigieren', () => {
 })
 
 describe('Rechte', () => {
-  const writes = [
-    `select public.stamp('start')`,
-    `select public.save_entry(null,null,'2026-05-04T06:00Z','2026-05-04T07:00Z','','[]')`,
-    `select public.delete_entry(gen_random_uuid())`,
-    `select public.set_day_off(true)`,
-    `select public.save_reminder('break_due', true, '{1}', null, 5)`,
-    `select public.save_push_subscription('https://x','a','b')`,
-    `select public.delete_push_subscription('https://x')`,
-    `select public.claim_due_reminders()`,
-    ...['profiles', 'time_entries', 'breaks', 'entry_history', 'reminders', 'push_subscriptions', 'reminder_log'].flatMap((t) => [
+  const direct = [
+    ...['profiles', 'time_entries', 'breaks', 'entry_history', 'reminders', 'push_subscriptions', 'reminder_log', 'viewers'].flatMap((t) => [
       `insert into public.${t} default values`, `delete from public.${t}`,
     ]),
     `update public.time_entries set note = 'x'`,
-    `update public.profiles set role = 'owner'`,
+    `update public.profiles set name = 'x'`,
     `select * from public.push_subscriptions`,
-    `select * from private.allowed_accounts`,
+    `select * from public.viewers`,
+    `select public.claim_due_reminders()`,
   ]
-  it.each(writes)('Mitleser darf nicht: %s', async (sql) => {
-    await expect(as(db, VIEWER, sql)).rejects.toThrow(/permission denied|Nur die Nutzerin/)
+  it.each(direct)('kein Konto darf an den Funktionen vorbei: %s', async (sql) => {
+    await expect(as(db, OWNER, sql)).rejects.toThrow('permission denied')
+    await expect(as(db, VIEWER, sql)).rejects.toThrow('permission denied')
   })
-  it('Mitleser sieht alles', async () => {
-    await stamp('start')
-    const [r] = await as(db, VIEWER, `select public.get_state() s, public.get_reminders() r`)
-    expect(r.s).toMatchObject({ role: 'viewer' })
+  it('jeder schreibt nur in sein eigenes Konto', async () => {
+    await stamp('start', VIEWER)
+    expect(await entries()).toHaveLength(0)
+    const [r] = await as(db, VIEWER, `select public.get_state() s`)
+    expect(r.s).toMatchObject({ own: true, user_id: VIEWER, name: 'Testleser' })
     expect(r.s.entries).toHaveLength(1)
-    expect(r.r).toHaveLength(4)
+    const id = await save({ start: '2026-05-04T06:00Z', end: '2026-05-04T07:00Z' })
+    await as(db, VIEWER, `select public.delete_entry($1)`, [id])
+    expect(await entries()).toHaveLength(1)
+    const [e] = await entries()
+    await expect(save({ id, expected: e.updated_at, start: e.started_at, end: e.ended_at, note: 'fremd' }, VIEWER)).rejects.toThrow('existiert nicht')
   })
-  it('auch die Nutzerin schreibt nicht an den Funktionen vorbei', async () => {
-    await expect(as(db, OWNER, `delete from public.entry_history`)).rejects.toThrow('permission denied')
-    await expect(as(db, OWNER, `update public.time_entries set is_edited = false`)).rejects.toThrow('permission denied')
+  it('Mitlesende sehen Zeiten, aber weder Verlauf noch Erinnerungen', async () => {
+    await stamp('start')
+    const id = await save({ start: '2026-05-04T06:00Z', end: '2026-05-04T07:00Z' })
+    await as(db, OWNER, `select public.delete_entry($1)`, [id])
+    const [r] = await as(db, VIEWER, `select public.get_state($1) s, public.get_entries('2026-01-01','2027-12-31',$1) e, public.get_reminders() r`, [OWNER])
+    expect(r.s).toMatchObject({ own: false, user_id: OWNER, name: 'Testnutzerin' })
+    expect(r.s.entries).toHaveLength(1)
+    expect(r.e.entries).toHaveLength(1)
+    expect(await as(db, VIEWER, `select * from public.entry_history`)).toEqual([])
+    expect(await as(db, OWNER, `select * from public.entry_history`)).toHaveLength(1)
+    expect(await as(db, VIEWER, `select * from public.reminders where user_id = $1`, [OWNER])).toEqual([])
+    const [me] = await as(db, VIEWER, `select public.get_state() s`)
+    expect(me.s.accounts).toEqual([{ id: OWNER, name: 'Testnutzerin' }])
   })
   it('anonyme und fremde Konten sehen nichts', async () => {
     await stamp('start')
     await expect(as(db, null, `select public.get_state()`)).rejects.toThrow('permission denied')
     await expect(as(db, null, `select * from public.time_entries`)).rejects.toThrow('permission denied')
-    const stranger = '00000000-0000-0000-0000-000000000009'
-    expect(await as(db, stranger, `select * from public.time_entries`)).toEqual([])
-    await expect(stamp('start', stranger)).rejects.toThrow('Nur die Nutzerin')
+    expect(await as(db, STRANGER, `select * from public.time_entries`)).toEqual([])
+    expect(await as(db, STRANGER, `select * from public.profiles where id = $1`, [OWNER])).toEqual([])
+    await expect(as(db, STRANGER, `select public.get_state($1)`, [OWNER])).rejects.toThrow('Keine Berechtigung')
+    await expect(as(db, STRANGER, `select public.get_entries('2026-01-01','2027-12-31',$1)`, [OWNER])).rejects.toThrow('Keine Berechtigung')
   })
-  it('lässt kein drittes Konto zu', async () => {
-    await expect(db.query(`insert into auth.users values (gen_random_uuid(), 'dritter@example.test')`)).rejects.toThrow('abgeschaltet')
-    await expect(db.query(`insert into auth.users values (gen_random_uuid(), null)`)).rejects.toThrow('abgeschaltet')
-    await expect(db.query(`insert into private.allowed_accounts values ('x@example.test','x','viewer')`)).rejects.toThrow()
+})
+
+describe('Einladungen', () => {
+  const sharing = (u: string) => as(db, u, `select public.get_sharing() s`).then((r) => r[0].s)
+  const canRead = (u: string) => as(db, u, `select public.get_state($1)`, [OWNER]).then(() => true, () => false)
+  it('wirkt erst nach dem Annehmen und endet mit dem Entfernen', async () => {
+    await as(db, OWNER, `select public.invite_viewer(' Fremd@Example.test ')`)
+    expect(await canRead(STRANGER)).toBe(false)
+    expect((await sharing(STRANGER)).invitations).toEqual([{ owner_id: OWNER, name: 'Testnutzerin' }])
+    expect((await sharing(OWNER)).viewers).toContainEqual({ email: 'fremd@example.test', name: null, accepted: false })
+    await as(db, STRANGER, `select public.accept_invitation($1)`, [OWNER])
+    expect(await canRead(STRANGER)).toBe(true)
+    expect((await sharing(STRANGER)).watching).toEqual([{ owner_id: OWNER, name: 'Testnutzerin' }])
+    await as(db, OWNER, `select public.remove_viewer('fremd@example.test')`)
+    expect(await canRead(STRANGER)).toBe(false)
+  })
+  it('lässt sich ablehnen und verlassen', async () => {
+    await as(db, OWNER, `select public.invite_viewer('fremd@example.test')`)
+    await as(db, STRANGER, `select public.leave_owner($1)`, [OWNER])
+    expect((await sharing(OWNER)).viewers.map((v: any) => v.email)).toEqual(['viewer@example.test'])
+    await as(db, VIEWER, `select public.leave_owner($1)`, [OWNER])
+    expect(await canRead(VIEWER)).toBe(false)
+  })
+  it('nur die eingeladene Adresse kann annehmen', async () => {
+    await as(db, OWNER, `select public.invite_viewer('jemand@example.test')`)
+    await expect(as(db, STRANGER, `select public.accept_invitation($1)`, [OWNER])).rejects.toThrow('gibt es nicht')
+    expect(await canRead(STRANGER)).toBe(false)
+  })
+  it('prüft die Adresse', async () => {
+    await expect(as(db, OWNER, `select public.invite_viewer('kein-at')`)).rejects.toThrow('gültige')
+    await expect(as(db, OWNER, `select public.invite_viewer('owner@example.test')`)).rejects.toThrow('eigene Adresse')
+  })
+})
+
+describe('Konten', () => {
+  it('jedes neue Konto bekommt Profil und Erinnerungen', async () => {
+    const id = '00000000-0000-0000-0000-000000000010'
+    await db.query(`insert into auth.users values ($1, 'neu@example.test', '{"name": " Neue Person "}')`, [id])
+    const [r] = await as(db, id, `select public.get_state() s, public.get_reminders() r`)
+    expect(r.s).toMatchObject({ own: true, name: 'Neue Person', entries: [], accounts: [], invitations: 0 })
+    expect(r.r).toHaveLength(4)
+    await as(db, id, `select public.set_name('Anders')`)
+    expect((await as(db, id, `select public.get_state() s`))[0].s.name).toBe('Anders')
+    await db.query(`delete from auth.users where id = $1`, [id])
   })
 })
 
@@ -196,7 +246,7 @@ describe('Erinnerungen', () => {
   })
   it('„Heute frei“ unterdrückt alles an diesem Tag', async () => {
     await enable('begin_missing', `"time" = '08:30'`)
-    await db.exec(`update public.profiles set day_off_date = '2026-05-04' where role = 'owner'`)
+    await db.exec(`update public.profiles set day_off_date = '2026-05-04' where id = '${OWNER}'`)
     expect(await due('2026-05-04T06:30Z')).toEqual([])
     expect(await due('2026-05-05T06:30Z')).toEqual(['begin_missing'])
   })

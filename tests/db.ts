@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 
 export const OWNER = '00000000-0000-0000-0000-000000000001'
 export const VIEWER = '00000000-0000-0000-0000-000000000002'
+export const STRANGER = '00000000-0000-0000-0000-000000000003'
 
 const read = (name: string) =>
   readFileSync(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8')
@@ -18,16 +19,18 @@ export async function createDb() {
     alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
     alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
     create schema auth; grant usage on schema auth to anon, authenticated, service_role;
-    create table auth.users (id uuid primary key, email text);
+    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
     create function auth.uid() returns uuid language sql stable as
       $$ select (nullif(current_setting('request.jwt.claims', true), '')::json ->> 'sub')::uuid $$;`)
   await db.exec(read('20261228000001_schema.sql'))
   await db.exec(read('20261228000002_accounts.sql'))
   await db.exec(read('20261228000003_due_reminders.sql'))
+  await db.exec(read('20261229000001_multi_user.sql'))
   await db.exec(`
-    insert into private.allowed_accounts values
-      ('owner@example.test', 'Testnutzerin', 'owner'), ('viewer@example.test', 'Testleser', 'viewer');
-    insert into auth.users values ('${OWNER}', 'owner@example.test'), ('${VIEWER}', 'viewer@example.test');`)
+    insert into auth.users values
+      ('${OWNER}', 'owner@example.test', '{"name": "Testnutzerin"}'),
+      ('${VIEWER}', 'viewer@example.test', '{"name": "Testleser"}'),
+      ('${STRANGER}', 'fremd@example.test', null);`)
   return db
 }
 
@@ -43,6 +46,7 @@ export function as(db: PGlite, user: string | null, sql: string, params: unknown
 /** Leert alle Bewegungsdaten; schneller als eine neue Datenbank pro Test. */
 export const resetDb = (db: PGlite) =>
   db.exec(`
-    truncate public.time_entries, public.breaks, public.entry_history, public.push_subscriptions, public.reminder_log;
+    truncate public.time_entries, public.breaks, public.entry_history, public.push_subscriptions, public.reminder_log, public.viewers;
     update public.profiles set day_off_date = null;
+    insert into public.viewers (owner_id, email, viewer_id, accepted_at) values ('${OWNER}', 'viewer@example.test', '${VIEWER}', now());
     update public.reminders set enabled = false, weekdays = '{1,2,3,4,5}';`)

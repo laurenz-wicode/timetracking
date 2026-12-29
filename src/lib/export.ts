@@ -59,9 +59,11 @@ export async function buildWorkbook(entries: Entry[], range: Range, now: number)
   return wb
 }
 
-export async function buildFile(entries: Entry[], range: Range, now: number): Promise<File> {
+/** person: Name im Dateinamen, wenn es nicht die eigenen Zeiten sind. */
+export async function buildFile(entries: Entry[], range: Range, now: number, person?: string): Promise<File> {
   const buffer = await (await buildWorkbook(entries, range, now)).xlsx.writeBuffer()
-  return new File([buffer as ArrayBuffer], `Arbeitszeiten_${range.from}_bis_${range.to}.xlsx`, {
+  const who = person ? `_${person.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}` : ''
+  return new File([buffer as ArrayBuffer], `Arbeitszeiten${who}_${range.from}_bis_${range.to}.xlsx`, {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   })
 }

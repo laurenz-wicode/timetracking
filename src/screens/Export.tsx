@@ -7,7 +7,7 @@ import { Button, ErrorText, Field, Icon, messageOf, Title } from '../ui/kit'
 
 type Period = 'current' | 'last' | 'custom'
 
-export function Export() {
+export function Export({ user, person }: { user: string | null; person?: string }) {
   const today = toLocal(serverNow()).date
   const month = rangeOf('month', today)
   const [period, setPeriod] = useState<Period>('current')
@@ -24,13 +24,13 @@ export function Export() {
     setReady(null); setError('')
     if (!from || !to) return
     if (from > to) { setError('Das Ende des Zeitraums liegt vor dem Anfang.'); return }
-    getEntries(from, to).then(async (entries) => {
+    getEntries(from, to, user).then(async (entries) => {
       const now = serverNow()
-      const file = await buildFile(entries, { from, to }, now)
+      const file = await buildFile(entries, { from, to }, now, person)
       if (active) setReady({ file, totals: sumTotals(entries, now), count: entries.length })
     }).catch((e) => active && setError(messageOf(e)))
     return () => { active = false }
-  }, [from, to])
+  }, [from, to, user, person])
 
   const download = () => {
     const url = URL.createObjectURL(ready!.file)
@@ -51,7 +51,7 @@ export function Export() {
   ]
   return (
     <div className="space-y-5">
-      <Title>Export</Title>
+      <Title sub={person ? `Zeiten von ${person}` : undefined}>Export</Title>
       <section aria-labelledby="period-title" className="space-y-2">
         <h2 id="period-title" className="text-base font-semibold">Zeitraum</h2>
         <div role="radiogroup" aria-labelledby="period-title" className="space-y-2">

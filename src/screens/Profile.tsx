@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
-  getReminders, saveReminder, sendTestPush, setDayOff, supabase, type Reminder, type ReminderType, type State,
+  acceptInvitation, getReminders, getSharing, inviteViewer, leaveOwner, removeViewer, saveReminder, sendTestPush, setDayOff, setName,
+  supabase, type Reminder, type ReminderType, type Sharing, type State,
 } from '../lib/api'
 import { disablePush, enablePush, pushStatus, type PushStatus } from '../lib/push'
 import { fmtDuration } from '../lib/time'
@@ -23,7 +24,6 @@ function summary(r: Reminder): string | null {
 const DAY_NAMES = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
 
 export function Profile({ state, refresh }: { state: State; refresh: () => Promise<boolean> }) {
-  const owner = state.role === 'owner'
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [error, setError] = useState('')
 
@@ -41,7 +41,7 @@ export function Profile({ state, refresh }: { state: State; refresh: () => Promi
   }
   const signOut = async () => {
     // Nach dem Abmelden soll dieses Gerät keine Erinnerungen mehr bekommen.
-    if (owner) await disablePush().catch(() => {})
+    await disablePush().catch(() => {})
     await supabase.auth.signOut({ scope: 'local' })
   }
 
@@ -52,22 +52,20 @@ export function Profile({ state, refresh }: { state: State; refresh: () => Promi
         <span aria-hidden className="flex size-13 items-center justify-center rounded-full bg-green-soft text-green-dark">
           <Icon size={24}><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></Icon>
         </span>
-        <div>
-          <p className="text-[17px] font-semibold">{state.name}</p>
-          <p className="text-[13px] text-muted">{owner ? 'Inhaberin · stempelt und bearbeitet' : 'Mitleser · nur Ansicht'}</p>
-        </div>
+        <NameField name={state.name} onSaved={refresh} />
       </div>
       <ErrorText>{error}</ErrorText>
       <Card className={state.day_off ? 'bg-green-soft ring-[1.5px] ring-green ring-inset' : ''}>
-        <Switch label="Heute frei" checked={state.day_off} onChange={toggleDayOff} disabled={!owner}
+        <Switch label="Heute frei" checked={state.day_off} onChange={toggleDayOff}
           hint={state.day_off ? 'Alle Erinnerungen sind für heute stumm.' : 'Schaltet alle Erinnerungen für heute stumm.'} />
       </Card>
-      {owner && <PushCard />}
+      <PushCard />
       <div className="flex items-baseline justify-between pt-3">
         <h2 className="text-[17px] font-semibold">Erinnerungen</h2>
         <span className={`text-[13px] font-medium ${state.day_off ? 'text-green-dark' : 'text-muted'}`}>{state.day_off ? 'Heute pausiert' : 'Jede nur einmal pro Anlass'}</span>
       </div>
-      {reminders.map((r) => <ReminderCard key={r.type} reminder={r} onChange={update} disabled={!owner} muted={state.day_off} />)}
+      {reminders.map((r) => <ReminderCard key={r.type} reminder={r} onChange={update} disabled={false} muted={state.day_off} />)}
+      <SharingSection refresh={refresh} />
       <button type="button" onClick={signOut} className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl text-base font-semibold text-red active:opacity-70">
         <Icon size={18} strokeWidth={2.2}><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" /></Icon>Abmelden
       </button>
@@ -170,5 +168,113 @@ function PushCard() {
       {message && <p role="status">{message}</p>}
       <ErrorText>{error}</ErrorText>
     </Card>
+  )
+}
+
+/** Der eigene Name; so sehen ihn auch die Mitlesenden. */
+function NameField({ name, onSaved }: { name: string; onSaved: () => Promise<boolean> }) {
+  const [value, setValue] = useState(name)
+  const [error, setError] = useState('')
+  useEffect(() => setValue(name), [name])
+  const save = async () => {
+    const next = value.trim()
+    if (!next) { setValue(name); return }
+    if (next === name) return
+    setError('')
+    try { await setName(next); await onSaved() } catch (e) { setError(messageOf(e)); setValue(name) }
+  }
+  return (
+    <div className="min-w-0 flex-1">
+      <label className="block">
+        <span className="sr-only">Dein Name</span>
+        <input value={value} maxLength={80} onChange={(e) => setValue(e.target.value)} onBlur={save}
+          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+          className="-mx-1.5 block w-full min-w-0 rounded-lg border-0 bg-transparent px-1.5 py-0.5 text-[17px] font-semibold focus:bg-card focus:outline-none" />
+      </label>
+      <p className="text-[13px] text-muted">Erfasst eigene Zeiten · Name antippen zum Ändern</p>
+      <ErrorText>{error}</ErrorText>
+    </div>
+  )
+}
+
+/** Wer die eigenen Zeiten sieht, offene Einladungen und wo man selbst mitliest. */
+function SharingSection({ refresh }: { refresh: () => Promise<boolean> }) {
+  const [sharing, setSharing] = useState<Sharing | null>(null)
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const load = () => getSharing().then(setSharing, (e) => setError(messageOf(e)))
+  useEffect(() => { load() }, [])
+
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true); setError('')
+    try { await action(); await load(); await refresh() } catch (e) { setError(messageOf(e)) }
+    setBusy(false)
+  }
+  const invite = () => run(async () => { await inviteViewer(email); setEmail('') })
+  const remove = (who: string, mail: string) => {
+    if (confirm(`${who} sieht deine Zeiten danach nicht mehr. Entfernen?`)) run(() => removeViewer(mail))
+  }
+  const leave = (name: string, owner: string) => {
+    if (confirm(`Du siehst die Zeiten von ${name} danach nicht mehr. Beenden?`)) run(() => leaveOwner(owner))
+  }
+  const row = 'flex items-center gap-3 border-t border-line py-3 first:border-t-0 first:pt-0 last:pb-0'
+  const small = 'min-h-10 shrink-0 rounded-xl px-3.5 text-[15px] font-semibold'
+
+  return (
+    <>
+      <div className="pt-3">
+        <h2 className="text-[17px] font-semibold">Mitlesen</h2>
+        <p className="mt-0.5 text-[13px] leading-[18px] text-muted">Eingeladene sehen deine Einträge und können sie exportieren. Ändern können sie nichts.</p>
+      </div>
+      <ErrorText>{error}</ErrorText>
+
+      {sharing?.invitations.map((i) => (
+        <Card key={i.owner_id} className="space-y-3 bg-green-soft ring-[1.5px] ring-green ring-inset">
+          <p className="text-[15px] leading-5"><strong className="font-semibold">{i.name}</strong> lädt dich ein, die Arbeitszeiten mitzulesen.</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <Button className="min-h-12 rounded-[14px] text-[15px]" disabled={busy} onClick={() => run(() => acceptInvitation(i.owner_id))}>Annehmen</Button>
+            <Button variant="plain" className="min-h-12 rounded-[14px] bg-white text-[15px]" disabled={busy} onClick={() => run(() => leaveOwner(i.owner_id))}>Ablehnen</Button>
+          </div>
+        </Card>
+      ))}
+
+      <Card className="space-y-3">
+        <h3 className="text-base font-semibold">Wer meine Zeiten sieht</h3>
+        {sharing && sharing.viewers.length > 0 && (
+          <ul>
+            {sharing.viewers.map((v) => (
+              <li key={v.email} className={row}>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] font-semibold">{v.name ?? v.email}</p>
+                  <p className="truncate text-[13px] text-muted">{v.accepted ? (v.name ? `${v.email} · sieht mit` : 'sieht mit') : 'eingeladen, noch nicht angenommen'}</p>
+                </div>
+                <button type="button" className={`${small} text-red`} disabled={busy} onClick={() => remove(v.name ?? v.email, v.email)}>Entfernen</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {sharing && sharing.viewers.length === 0 && <p className="text-sm text-muted">Noch niemand. Lade jemanden mit seiner E-Mail-Adresse ein.</p>}
+        <form className="space-y-2.5 border-t border-line pt-3" onSubmit={(e) => { e.preventDefault(); invite() }}>
+          <Field label="E-Mail-Adresse" type="email" inputMode="email" autoComplete="off" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Button type="submit" variant="outline" className="min-h-12 rounded-[14px] text-[15px]" disabled={busy || !email.trim()}>Einladen</Button>
+          <p className="text-[13px] leading-[18px] text-muted">Es geht keine Mail raus. Sag der Person Bescheid: Sie meldet sich mit dieser Adresse an oder registriert sich und nimmt die Einladung hier im Profil an.</p>
+        </form>
+      </Card>
+
+      {sharing && sharing.watching.length > 0 && (
+        <Card className="space-y-3">
+          <h3 className="text-base font-semibold">Ich lese mit bei</h3>
+          <ul>
+            {sharing.watching.map((w) => (
+              <li key={w.owner_id} className={row}>
+                <p className="min-w-0 flex-1 truncate text-[15px] font-semibold">{w.name}</p>
+                <button type="button" className={`${small} text-red`} disabled={busy} onClick={() => leave(w.name, w.owner_id)}>Beenden</button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </>
   )
 }

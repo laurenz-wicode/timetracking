@@ -1,11 +1,15 @@
 // Lokales Backend zum Ausprobieren ohne Supabase: echte Migrationen in PGlite,
 // dazu gerade genug von der Supabase-Schnittstelle (Login und rpc) für die App.
-// Start: npm run dev:local — Anmeldung mit den Testkonten unten, jedes Passwort außer "falsch".
+// Start: npm run dev:local — Anmeldung mit den Testkonten, jedes Passwort außer "falsch".
+// Registrieren legt ein Konto an, das sofort als bestätigt gilt.
 import { createServer } from 'node:http'
-import { as, createDb, OWNER, VIEWER } from '../tests/db'
+import { randomUUID } from 'node:crypto'
+import { as, createDb, resetDb } from '../tests/db'
 
 const db = await createDb()
-const users: Record<string, string> = { 'owner@example.test': OWNER, 'viewer@example.test': VIEWER }
+await resetDb(db) // Testnutzerin teilt mit dem Testleser
+const userId = async (email: string) =>
+  (await db.query<{ id: string }>(`select id from auth.users where lower(email) = lower($1)`, [email])).rows[0]?.id
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url')
 
 createServer(async (req, res) => {
@@ -22,8 +26,14 @@ createServer(async (req, res) => {
   const body = raw ? JSON.parse(raw) : {}
   const path = new URL(req.url!, 'http://x').pathname
 
+  if (path === '/auth/v1/signup') {
+    if (await userId(body.email)) return send(200, { id: randomUUID(), email: body.email, identities: [] })
+    const id = randomUUID()
+    await db.query(`insert into auth.users values ($1, lower($2), $3)`, [id, body.email, JSON.stringify(body.data ?? {})])
+    return send(200, { id, email: body.email, aud: 'authenticated', identities: [{ id }], app_metadata: {}, user_metadata: body.data ?? {} })
+  }
   if (path === '/auth/v1/token') {
-    const id = users[body.email]
+    const id = await userId(body.email)
     if (!id || body.password === 'falsch') return send(400, { code: 'invalid_credentials', error_code: 'invalid_credentials', msg: 'x' })
     const exp = Math.floor(Date.now() / 1000) + 86_400
     return send(200, {
