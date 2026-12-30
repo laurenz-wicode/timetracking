@@ -2,3 +2,7 @@ project_id = "tcfxxnehatzglxzaboan"
 
 [functions.push]
 verify_jwt = false
+
+[auth.email.template.confirmation]
+subject = "Bitte bestätige deine E-Mail-Adresse"
+content_path = "./supabase/templates/confirmation.html"

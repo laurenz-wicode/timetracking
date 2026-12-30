@@ -30,7 +30,7 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   const { title, body, tag } = event.data?.json() ?? {}
   event.waitUntil(
-    self.registration.showNotification(title ?? 'Zeiterfassung', {
+    self.registration.showNotification(title ?? 'TimeTrack', {
       body, tag, renotify: Boolean(tag), icon: '/icon-192.png', lang: 'de',
     }),
   )

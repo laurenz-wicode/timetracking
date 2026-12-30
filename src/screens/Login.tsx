@@ -73,7 +73,7 @@ export function Login() {
         <div className="space-y-4.5">
           <AppMark size={64} />
           <div>
-            <h1 className="text-4xl font-bold tracking-[-0.03em]">Zeiterfassung</h1>
+            <h1 className="text-4xl font-bold tracking-[-0.03em]">TimeTrack</h1>
             <p className="mt-1.5 text-base leading-[23px] text-muted">Arbeitszeit stempeln, korrigieren und als Excel exportieren.</p>
           </div>
         </div>
